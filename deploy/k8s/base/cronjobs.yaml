@@ -1,0 +1,85 @@
+# CronJobs only *trigger* jobs; the work runs inside the cos-agent service so there is a
+# single writer for memory/logbook. The token is COS_WEBHOOK_TOKEN from the secret.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cos-morning-brief
+spec:
+  schedule: "0 7 * * 1-6"
+  timeZone: Africa/Kigali
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels: { app: cos-agent-job }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: trigger
+              image: curlimages/curl:8.11.1
+              command: ["sh", "-c"]
+              args:
+                - >-
+                  curl -fsS -X POST -H "Authorization: Bearer $COS_WEBHOOK_TOKEN"
+                  http://cos-agent:8080/internal/jobs/morning-brief
+              env:
+                - name: COS_WEBHOOK_TOKEN
+                  valueFrom: { secretKeyRef: { name: cos-agent-secrets, key: COS_WEBHOOK_TOKEN } }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: ["ALL"] }
+              resources:
+                requests: { cpu: 10m, memory: 16Mi }
+                limits: { memory: 32Mi }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cos-weekly-review
+spec:
+  schedule: "0 16 * * 5"
+  timeZone: Africa/Kigali
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels: { app: cos-agent-job }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: trigger
+              image: curlimages/curl:8.11.1
+              command: ["sh", "-c"]
+              args:
+                - >-
+                  curl -fsS -X POST -H "Authorization: Bearer $COS_WEBHOOK_TOKEN"
+                  http://cos-agent:8080/internal/jobs/weekly-review
+              env:
+                - name: COS_WEBHOOK_TOKEN
+                  valueFrom: { secretKeyRef: { name: cos-agent-secrets, key: COS_WEBHOOK_TOKEN } }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: ["ALL"] }
+              resources:
+                requests: { cpu: 10m, memory: 16Mi }
+                limits: { memory: 32Mi }

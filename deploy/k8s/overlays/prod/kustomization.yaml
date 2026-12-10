@@ -1,0 +1,12 @@
+# Production: built from `main` by .github/workflows/deploy-production.yml.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: cos
+resources:
+  - ../../base
+  - ingress.yaml
+  # - sealedsecret.yaml       # add after sealing (see base/sealedsecret.template.yaml)
+  # - sealedsecret-git.yaml
+images:
+  - name: ghcr.io/afrisinc/cos-agent
+    newTag: production  # moving tag pushed by deploy-production.yml; pin the short SHA in afrisinc-gitops

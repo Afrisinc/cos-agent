@@ -1,0 +1,53 @@
+# QA: built from `develop` by .github/workflows/deploy-qa.yml.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: cos-qa
+resources:
+  - ../../base
+  - ingress.yaml
+  # - sealedsecret.yaml       # QA's own sealed secret: separate bot, keys and database
+  # - sealedsecret-git.yaml
+patches:
+  # Cluster-scoped RBAC gets its own name so QA and prod don't fight over it.
+  - target: { kind: ClusterRole, name: cos-agent-readonly }
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: cos-agent-readonly-qa
+  - target: { kind: ClusterRoleBinding, name: cos-agent-readonly }
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: cos-agent-readonly-qa
+      - op: replace
+        path: /roleRef/name
+        value: cos-agent-readonly-qa
+      - op: replace
+        path: /subjects/0/namespace
+        value: cos-qa
+  # QA: cheaper model, smaller budget, read memory from the develop branch.
+  - target: { kind: ConfigMap, name: cos-agent-config }
+    patch: |-
+      - op: replace
+        path: /data/COS_ENV
+        value: development
+      - op: replace
+        path: /data/COS_MODEL
+        value: claude-sonnet-5-5
+      - op: replace
+        path: /data/COS_DAILY_BUDGET_USD
+        value: "0.50"
+  - target: { kind: Deployment, name: cos-agent }
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/1/args/1
+        value: --ref=develop
+  # No scheduled briefs from QA; trigger by hand when testing.
+  - target: { kind: CronJob }
+    patch: |-
+      - op: add
+        path: /spec/suspend
+        value: true
+images:
+  - name: ghcr.io/afrisinc/cos-agent
+    newTag: qa          # moving tag pushed by deploy-qa.yml; pin the short SHA in afrisinc-gitops

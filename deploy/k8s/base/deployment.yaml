@@ -1,0 +1,88 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cos-agent
+spec:
+  replicas: 1            # single owner, single writer: keep at 1
+  strategy:
+    type: Recreate       # RWO volume
+  selector:
+    matchLabels:
+      app: cos-agent
+  template:
+    metadata:
+      labels:
+        app: cos-agent
+    spec:
+      serviceAccountName: cos-agent
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: cos-agent
+          image: ghcr.io/afrisinc/cos-agent:0.1.0
+          args: ["serve", "--port", "8080"]
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: cos-agent-config
+            - secretRef:
+                name: cos-agent-secrets
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 15
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: git, mountPath: /git, readOnly: true }
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+
+        # Keeps /git/current in sync with the memory repo (read-only deploy key).
+        - name: git-sync
+          image: registry.k8s.io/git-sync/git-sync:v4.4.0
+          args:
+            - --repo=git@github.com:afrisinc/cos-agent.git   # or a dedicated memory repo
+            - --ref=main
+            - --root=/git
+            - --link=current
+            - --period=60s
+            - --ssh-key-file=/etc/git-secret/ssh
+            - --ssh-known-hosts=false   # TODO: mount known_hosts and set true
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          volumeMounts:
+            - { name: git, mountPath: /git }
+            - { name: git-secret, mountPath: /etc/git-secret, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: git
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        - name: data
+          persistentVolumeClaim:
+            claimName: cos-agent-data
+        - name: git-secret
+          secret:
+            secretName: cos-agent-git
+            defaultMode: 0400

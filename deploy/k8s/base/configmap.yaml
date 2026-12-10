@@ -1,0 +1,24 @@
+# Non-secret settings. Secrets live in the SealedSecret `cos-agent-secrets`.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cos-agent-config
+data:
+  COS_ENV: production
+  COS_LOG_LEVEL: INFO
+  COS_TIMEZONE: Africa/Kigali
+  COS_LLM_PROVIDER: auto            # Claude if ANTHROPIC_API_KEY is set, else OpenAI
+  COS_MODEL: claude-opus-5-5
+  COS_EFFORT: medium
+  COS_REFUSAL_FALLBACK: "true"
+  COS_DAILY_BUDGET_USD: "2.00"
+  # OpenAI backup (only used if Claude has no key). Set all four to enable it.
+  # COS_OPENAI_MODEL: ""
+  # COS_OPENAI_PRICE_INPUT: ""
+  # COS_OPENAI_PRICE_OUTPUT: ""
+  # COS_OPENAI_PRICE_CACHED: ""
+  COS_MEMORY_DIR: /git/current/memory
+  COS_LOGBOOK_DIR: /data/logbook
+  COS_GITHUB_ORG: afrisinc
+  COS_K8S_ENABLED: "true"
+  COS_STT_URL: ""   # e.g. http://whisper.ai.svc:8000

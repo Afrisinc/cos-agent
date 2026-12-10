@@ -1,0 +1,25 @@
+name: Deploy CoS Agent QA
+
+on:
+  push:
+    branches:
+      - develop
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-qa
+  cancel-in-progress: false   # never cancel a push half-way
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/_checks.yml
+
+  deploy:
+    needs: test
+    uses: ./.github/workflows/_build-push.yml
+    with:
+      environment: qa
+    secrets: inherit

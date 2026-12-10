@@ -1,0 +1,48 @@
+# cos-agent: ingress only from the ingress controller (webhooks) and the trigger CronJobs.
+# Egress: DNS, Postgres, HTTPS (Claude, Telegram, GitHub), Kubernetes API, git over SSH.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cos-agent
+spec:
+  podSelector:
+    matchLabels: { app: cos-agent }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+        - podSelector:
+            matchLabels: { app: cos-agent-job }
+      ports:
+        - { port: 8080, protocol: TCP }
+  egress:
+    - ports:            # DNS
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    - ports:            # Postgres (tighten with a namespace/pod selector for your DB)
+        - { port: 5432, protocol: TCP }
+    - ports:            # HTTPS out, Kubernetes API, git-sync over SSH
+        - { port: 443, protocol: TCP }
+        - { port: 6443, protocol: TCP }
+        - { port: 22, protocol: TCP }
+---
+# Trigger pods may only reach the cos-agent service (and DNS).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cos-agent-job
+spec:
+  podSelector:
+    matchLabels: { app: cos-agent-job }
+  policyTypes: [Ingress, Egress]
+  egress:
+    - ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    - to:
+        - podSelector:
+            matchLabels: { app: cos-agent }
+      ports:
+        - { port: 8080, protocol: TCP }

@@ -1,0 +1,10 @@
+# Holds the agent-written logbook. Back it up with the rest of the cluster volumes.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cos-agent-data
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi

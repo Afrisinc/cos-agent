@@ -1,0 +1,18 @@
+# Pull-request checks. Pushes to develop/main run the same checks inside the deploy
+# workflows, so they are not repeated here.
+name: ci
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/_checks.yml

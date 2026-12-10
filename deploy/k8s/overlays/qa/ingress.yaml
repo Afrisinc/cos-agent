@@ -1,0 +1,25 @@
+# Only the webhook paths are public. Use a separate Telegram bot for QA.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: cos-agent
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/limit-rps: "5"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [cos-qa.afrisinc.example]     # TODO: your QA domain
+      secretName: cos-agent-tls
+  rules:
+    - host: cos-qa.afrisinc.example        # TODO: your QA domain
+      http:
+        paths:
+          - path: /telegram/webhook
+            pathType: Exact
+            backend:
+              service: { name: cos-agent, port: { number: 8080 } }
+          - path: /webhooks/
+            pathType: Prefix
+            backend:
+              service: { name: cos-agent, port: { number: 8080 } }
