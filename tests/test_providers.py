@@ -73,3 +73,13 @@ async def test_switching_provider_starts_fresh_session(db: Database) -> None:
     switched = await repo.get_active("telegram", "1", "openai", 30, 6)
     assert switched.id != claude_session.id and switched.messages == []
     assert switched.provider == "openai"
+
+
+def test_empty_env_values_mean_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COS_TELEGRAM_OWNER_CHAT_ID", "")
+    monkeypatch.setenv("COS_OPENAI_PRICE_INPUT", "")
+    monkeypatch.setenv("COS_GITHUB_TOKEN", "")
+    s = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert s.telegram_owner_chat_id is None
+    assert s.openai_price_input is None
+    assert s.github_token is None

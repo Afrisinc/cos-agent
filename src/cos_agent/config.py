@@ -16,6 +16,8 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        # KEY= (empty) means "not set", so blank lines in .env / Secrets can't break startup.
+        env_ignore_empty=True,
     )
 
     # Runtime
