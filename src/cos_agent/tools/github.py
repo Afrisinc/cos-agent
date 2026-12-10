@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import httpx
@@ -10,6 +11,20 @@ from cos_agent.config import Settings
 from cos_agent.tools.base import Risk, Tool, ToolContext, ToolError, schema
 
 API = "https://api.github.com"
+
+# GitHub repository names: letters, digits, '.', '-', '_' (max 100). No slashes, so the name
+# can't change which API endpoint is called, and no search qualifiers (spaces, ':').
+_REPO_NAME = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
+
+
+def validate_repo(args: dict[str, Any]) -> None:
+    repo = args.get("repo")
+    if repo is None:
+        return
+    if not isinstance(repo, str) or not _REPO_NAME.fullmatch(repo) or repo in {".", ".."}:
+        raise ToolError(
+            f"invalid repository name {repo!r}: use the bare repo name, e.g. 'cos-agent'"
+        )
 
 
 def tools(settings: Settings) -> list[Tool]:
@@ -73,6 +88,7 @@ def tools(settings: Settings) -> list[Tool]:
             ),
             handler=open_items,
             untrusted_output=True,
+            validate=validate_repo,
         ),
         Tool(
             name="github_create_issue",
@@ -88,6 +104,7 @@ def tools(settings: Settings) -> list[Tool]:
             ),
             handler=create_issue,
             risk=Risk.EXTERNAL,
+            validate=validate_repo,
             summarize=lambda a: f"Open GitHub issue in {org}/{a['repo']}: “{a['title']}”",
         ),
     ]

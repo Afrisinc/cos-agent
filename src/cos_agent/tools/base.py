@@ -39,6 +39,9 @@ class Tool:
     untrusted_output: bool = False
     # Renders a one-line, human-readable summary for approval prompts.
     summarize: Callable[[dict[str, Any]], str] | None = field(default=None)
+    # Checks the model's input before anything runs or is queued for approval.
+    # Raise ToolError with a message the model can act on.
+    validate: Callable[[dict[str, Any]], None] | None = field(default=None)
 
     @property
     def requires_approval(self) -> bool:

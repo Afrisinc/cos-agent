@@ -44,6 +44,15 @@ class MemoryStore:
             return safe_join(self.logbook_dir, relative.removeprefix(prefix))
         return safe_join(self.root, relative)
 
+    def is_logbook(self, relative: str) -> bool:
+        """True if `relative` resolves to a file inside the logbook, however it is spelled
+        (e.g. 'core/../logbook/2026-12.md')."""
+        try:
+            path = self._resolve(relative)
+        except ValueError:
+            return False
+        return path.is_relative_to(self.logbook_dir.resolve())
+
     def _files(self) -> list[tuple[str, Path]]:
         """(display path, file) for every memory file, logbook included exactly once."""
         files: dict[str, Path] = {}

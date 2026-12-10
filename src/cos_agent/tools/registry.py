@@ -55,6 +55,21 @@ class ToolRegistry:
         if tool is None:
             return ToolResult(f"Unknown tool: {name}", is_error=True)
 
+        # Reject bad input up front: the owner is never asked to approve a malformed call.
+        if tool.validate is not None:
+            try:
+                tool.validate(tool_input)
+            except ToolError as exc:
+                await self._audit.record(
+                    actor=ctx.actor,
+                    action="tool_call",
+                    target=tool.name,
+                    status="invalid",
+                    input=json.dumps(tool_input, sort_keys=True)[:2000],
+                    error=str(exc),
+                )
+                return ToolResult(f"Error: {exc}", is_error=True)
+
         if tool.requires_approval:
             if self._approvals is None:
                 return ToolResult("Approvals are not configured; action refused.", is_error=True)
@@ -69,8 +84,11 @@ class ToolRegistry:
     async def run_unchecked(
         self, tool: Tool, tool_input: dict[str, Any], ctx: ToolContext
     ) -> ToolResult:
-        """Run a tool without the approval gate. Only call after approval or for safe tools."""
+        """Run a tool without the approval gate. Only call after approval or for safe tools.
+        Validation runs again here, so an approved call is still checked before it executes."""
         try:
+            if tool.validate is not None:
+                tool.validate(tool_input)
             output = await tool.handler(tool_input, ctx)
             status, is_error = "ok", False
         except ToolError as exc:

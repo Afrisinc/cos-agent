@@ -6,18 +6,27 @@ from typing import Any
 
 from cos_agent.services.memory_store import MemoryStore
 from cos_agent.tools.base import Risk, Tool, ToolContext, ToolError, schema
+from cos_agent.utils.security import fence_untrusted
 
 
 def tools(store: MemoryStore) -> list[Tool]:
+    def _guard(path: str, text: str) -> str:
+        """Logbook notes can be written during runs that read outside content (alerts,
+        GitHub), so they may carry planted instructions: fence them as untrusted data.
+        Owner-edited core/ and knowledge/ files are returned as-is."""
+        return fence_untrusted("logbook", text) if store.is_logbook(path) else text
+
     async def search(args: dict[str, Any], _: ToolContext) -> str:
         hits = store.search(args["query"], limit=8)
         if not hits:
             return "No matches in memory."
-        return "\n\n".join(f"## {h.path} (line {h.line})\n{h.snippet}" for h in hits)
+        return "\n\n".join(
+            f"## {h.path} (line {h.line})\n{_guard(h.path, h.snippet)}" for h in hits
+        )
 
     async def read(args: dict[str, Any], _: ToolContext) -> str:
         try:
-            return store.read(args["path"])
+            return _guard(args["path"], store.read(args["path"]))
         except (FileNotFoundError, ValueError) as exc:
             raise ToolError(str(exc)) from exc
 
